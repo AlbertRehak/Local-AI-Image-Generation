@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.gallery-packages/
+.skip-video-install
+.venv/
+config.local.json
+settings.json
+*.sqlite3
+*.sqlite3-*
+.env
+.DS_Store
+Thumbs.db

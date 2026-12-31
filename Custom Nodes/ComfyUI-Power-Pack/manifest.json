@@ -1,0 +1,20 @@
+{
+  "name": "ComfyUI-Power-Pack",
+  "display_name": "Power Pack",
+  "version": "1.21.0",
+  "standalone": true,
+  "dependencies": [],
+  "internal_node_ids": {
+    "Power Multi LoRA Loader": "PowerPack_MultiLoraLoader_v1",
+    "Power Fast Groups Bypasser": "PowerPack_FastGroupsBypasser_v1",
+    "Power Output Router": "PowerPack_OutputRouter_v1",
+    "Power Multi Group Selector": "PowerPack_MultiGroupSelector_v2",
+    "Power LLM Reuse Gate": "PowerPack_LLMReuseGate_v1",
+    "Power Prompt Reuse Cache": "PowerPack_PromptReuseCache_v2"
+  },
+  "legacy_internal_node_ids": [
+    "PowerPack_MultiLoraLoader_v2",
+    "PowerPack_MultiGroupSelector_v1",
+    "PowerPack_PromptReuseController_v1"
+  ]
+}
