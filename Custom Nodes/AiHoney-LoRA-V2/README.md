@@ -1,31 +1,21 @@
-# Power Multi LoRA Loader V2 (2.0 beta 2, public build)
+# Power Multi LoRA Loader V2 (AiHoney)
 
-A standalone multi-LoRA loader optimised for local libraries and touch-screen workflows.
+V2 adds automatic stack import to the [original Power Multi LoRA Loader](../ComfyUI-Power-Pack/). Give it a screenshot of a resource list and local OCR reads the LoRA names and weights. It matches them to installed files, enables the stack and applies the weights.
 
-## Installation
+You can also import a generated image with embedded ComfyUI metadata or paste text such as `<lora:StudioLight:0.75>`. A plain photo needs readable resource text or metadata to identify the LoRAs.
 
-Copy the whole directory into `ComfyUI/custom_nodes`. Restart ComfyUI and refresh all browser tabs. Search for **Power Multi LoRA Loader V2 (AiHoney)**. Connect MODEL and CLIP like an ordinary LoRA loader. The extra STRING output `triggers` is optional and can feed your existing prompt concatenation path. Bypass or remove any loader that would apply the same stack twice.
+## Setup
 
-Pillow is required in the Python environment running ComfyUI. For OCR, Windows uses the installed Windows OCR language resources and PowerShell. On Linux, install Tesseract (including suitable language data) and put it on PATH. Use **Import → Test OCR** to check recognition. No external OCR service or online model download is involved.
+1. [Install](../) `AiHoney-LoRA-V2`. It runs independently of Power Pack. ComfyUI's Python environment needs Pillow.
+2. Connect MODEL and CLIP as you would with a standard LoRA loader. Bypass the old loader if it applies the same stack.
+3. For screenshots, run **Import → Test OCR**. Windows uses PowerShell and Windows OCR with an installed language pack. On Linux, install Tesseract with English data and add it to PATH.
 
-## Import and match
+## Import a stack
 
-Open Import, choose a screenshot/file, paste text or use an image containing supported workflow metadata. Screenshot OCR reads visible text in a resource list, preferably cropped to names and weights. Accepts JPEG, PNG and WebP up to 16 MB and 24 megapixels. Some embedded ComfyUI PNG metadata, simple JSON resources, tags such as `<lora:filename:0.75>`, and plain resource names are supported.
+- Crop the screenshot to include the names, versions and weights. Choose **Import** and select a PNG, JPEG or WebP up to 16 MB and 24 megapixels.
+- Matches apply immediately. Existing rows keep their order and new rows append. Once a match is found, unmatched rows switch off. **Undo import** restores the previous stack.
+- For a renamed file, select its local equivalent and tap **Use & remember**. Mappings and defaults stay in that browser. Save the workflow to keep the stack and presets.
 
-The loader never infers exact LoRAs from pixels alone. It matches extracted names to local files. Confident matches enable existing rows in their current order, new matches append, unmatched rows switch off when at least one match exists. If nothing matches, the stack remains untouched until a match is confirmed. Review the import and choose actual filenames when necessary. Saved mappings and per-file weight/trigger defaults can be edited in Settings. Explicit imported weights take precedence. Without a weight, a saved default is used, otherwise 1.0. Filename triggers such as `(t keyword)` or `(Trigger=words)` can be detected; saved defaults can override them.
+Imported weights override saved defaults. If neither exists, the weight is 1.0. Connect the optional `triggers` output to your prompt to include trigger words from active LoRAs. Set them in **Settings** or add `(t keyword)` to a filename.
 
-Mappings and defaults reside in localStorage in the browser, separately for each browser and ComfyUI origin. Workflow rows and named presets travel with the saved workflow. The public package intentionally ships with no private preset catalogue.
-
-## Difference from a standard LoRA loader
-
-- Multi-select, compact rows and workflow presets reduce repeated manual setup.
-- Resource imports reduce typing when recreating an existing stack.
-- Explicit name mappings handle renamed local files and uncertain OCR matches.
-- Optional trigger output combines active nonzero rows.
-- Does not resolve web IDs, download LoRAs, or guarantee exact reconstruction of branching workflows.
-
-## Security and limitations
-
-OCR runs locally, with a loopback worker protected by a random process token. The frontend calls a route on the existing ComfyUI server, so anyone with appropriate access to that instance can use the endpoint. ComfyUI should be reachable only from trusted networks. OCR inputs are temporarily written as a PNG and then removed. The public release contains no personal model names, weights, defaults, screenshots or metadata samples. Workflow files may contain user-entered names and prompts.
-
-This is a beta. Browser interaction and OCR were tested using mocked controls and local Tesseract during development. A complete Windows OCR/Safari/ComfyUI combination still needs live testing. The widget lifecycle incorporates code adapted from rgthree-comfy; see the bundled notice.
+Screenshots are processed on the ComfyUI host. Anyone with access to that server can use its OCR endpoint.

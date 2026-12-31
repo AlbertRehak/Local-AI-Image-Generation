@@ -1,23 +1,25 @@
-# LLM Text Processor + Prompt Reuse 1.0
+# AiHoney LLM Text Processor + Prompt Reuse
 
-A local vision-language prompt cache to reduce repeated inference during image or video generation.
+Write a short brief, supply a reference image or use both. A local LLM turns the input into a generation prompt following your system prompt. With a vision model and its matching projector, it can also describe the image.
 
-Install KingManiya's compatible [ComfyUI-LLM-text-processor](https://github.com/KingManiya/ComfyUI-LLM-text-processor) first (the wrapper targeted its 1.3.0 node interface with RESPONSE, REASONING and PERF string outputs). Install this whole directory under `ComfyUI/custom_nodes`, restart and reload the UI. No additional pip installs are required by the wrapper itself.
+For example, ask it to keep the pose and outfit from a photo while writing the lighting and framing in your preferred style. Queue several seeds to compare the results with the wording held fixed.
 
-## Use
+## One node instead of three
 
-In a copy of your workflow, add **AiHoney LLM Text Processor + Prompt Reuse** in place of the ordinary LLM Text Processor. Use the same model, prompt, image, optional vision projector and downstream wiring. Keep enable_processing on. The node exposes the original inputs and outputs, plus:
+This node wraps [KingManiya’s LLM Text Processor](https://github.com/KingManiya/ComfyUI-LLM-text-processor) and incorporates the functions of Power Pack’s [Reuse Gate and Prompt Reuse Cache](../ComfyUI-Power-Pack/). It keeps the last response in RAM and checks whether the inputs have changed before reusing it.
 
-- `period` — total executions per caption including the first. With 4, runs 1 and 5 generate fresh text; intervening runs reuse it.
-- `refresh_id` — increment manually when you want a fresh prompt immediately.
-- `cache_status` — monitor FRESH/REUSED and position in the cycle.
+## Setup
 
-Changing the input image pixels, prompt, model, projector, system preset selection or generation options refreshes the cache. Changes to preset file modification time and size are detected when the dependency provides its path helper. Seed changes deliberately do not invalidate the cache; the current seed is used on the next fresh run. The downstream sampler still gets its own seed. Disabling processing passes raw text through and discards the previous cache entry.
+1. Install KingManiya’s processor and [install](../) `AiHoney-Prompt-Reuse`. The wrapper targets the processor’s 1.3.0 interface. Power Pack is optional.
+2. Add **AiHoney LLM Text Processor + Prompt Reuse**. Select the local model and system prompt. For image input, also select the matching `mmproj` and connect the image.
+3. Leave `enable_processing` on and connect `RESPONSE` to your text encoder. Preview `cache_status` to see which jobs ran the LLM.
 
-## Difference from using a conventional text processor
+## Reusing a prompt
 
-Ordinary LLM calls can be costly on a GPU shared with a diffusion model. Reusing the actual caption skips the expensive inference on intervening executions while allowing independent image seeds, LoRAs and sampling. Unlike the older gate/cache pair, this wrapper checks the input signature itself, including image pixels.
+Set `period` to **4** and queue eight separate jobs. With unchanged inputs, the LLM runs on jobs **1 and 5**. The other six reuse the cached prompt. Each job can still use a different sampler seed.
 
-Up to 64 most recent entries are retained in process RAM, keyed by workflow and node ID. API requests without workflow IDs can share slots with matching node IDs. The cache is cleared on restart; it stores only hashes and text outputs. No image tensor is retained and nothing is saved to disk by the wrapper. PERF on reuse is the original inference's data. Output files or saved workflows may separately include private prompts.
+The counter advances once per node execution. Four images in a single latent batch count as one execution.
 
-This wrapper was tested with simulated processor calls; verify compatibility with your installed extension before relying on it in large jobs.
+- Change the image pixels, brief, system preset, model, projector or generation settings to refresh automatically. Seed changes alone keep the cached text.
+- Increment `refresh_id` for fresh wording or after replacing a model or preset file in place. Set `period` to 1 to run the LLM every time.
+- Restarting ComfyUI clears the cache. It holds up to 64 entries keyed by workflow and node ID. API clients without workflow IDs can share a cache entry if they reuse a node ID.
