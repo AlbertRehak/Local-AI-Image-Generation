@@ -23,6 +23,7 @@ button{border:0;border-radius:18px;padding:8px 12px;background:#1c1c1e;color:#ff
 #grid{display:block;position:relative;padding:0;overflow-anchor:none}
 .tile{position:absolute;contain:strict;cursor:pointer}
 .tile span{display:grid;place-items:center;height:100%;font-size:11px;color:#aaa}
+.preview+.progress{top:auto;bottom:8px;transform:translateX(-50%);background:#000a;border-radius:20px;padding:6px 12px;font-size:12px}
 html{overflow-anchor:none}
 </style></head>
 <body>
@@ -37,7 +38,7 @@ let jobs=[],active=0,priorY=0;
 function url(x){return '/media/'+x.id}
 function queueFrame(){if(!frame)frame=requestAnimationFrame(draw)}
 function recycle(t){
- t.dead=true;
+ t.dead=true;t.ctl?.abort();
  if(t.src)URL.revokeObjectURL(t.src);
  t.el.remove();
  tiles.delete(t.id);
@@ -55,14 +56,14 @@ function makeTile(x){
  return t;
 }
 async function fetchTile(t){
- active++;t.loading=true;
+ active++;t.loading=true;t.ctl=new AbortController();
  try{
-  const r=await fetch('/thumb/'+t.id);
+  const r=await fetch('/thumb/'+t.id,{signal:t.ctl.signal});
   if(!r.ok)throw Error(r.status);
   const data=await r.blob();
   if(!t.dead){t.src=URL.createObjectURL(data);t.im.src=t.src}
  }catch(e){
-  if(t.dead)return;
+  if(t.dead||t.ctl.signal.aborted)return;
   if(e.message==='422'||++t.attempt>5){
    t.failed=true;
    const s=document.createElement('span');s.textContent=items[t.i]?.video?'▶ Video':'Tap to open';
@@ -71,7 +72,7 @@ async function fetchTile(t){
   }else{
    t.wait=true;setTimeout(()=>{t.wait=false;if(!t.dead)queueFrame()},t.attempt*250);
   }
- }finally{active--;t.loading=false;pump()}
+ }finally{active--;t.loading=false;t.ctl=null;if(current<0&&!t.dead&&!t.src&&!t.wait&&!t.failed)queueFrame();pump()}
 }
 function pump(){
  if(current>=0)return;
@@ -149,7 +150,7 @@ const fingers=new Map();
 const clamp=(v,max)=>Math.max(-max,Math.min(max,v));
 const wrap=i=>(i+items.length)%items.length;
 const width=()=>media.clientWidth+12;
-const activeImage=()=>slides[1]?.querySelector('img');
+const activeImage=()=>slides[1]?.querySelector('img:not(.preview)');
 function drawZoom(animate=false){
  const im=activeImage();
  if(!im)return;
@@ -178,6 +179,14 @@ function dispose(s){
  if(s.blob)URL.revokeObjectURL(s.blob);
  s.remove()
 }
+function requestPhoto(s,center=false){
+ if(!s?.photo||s.started||s.dead)return;
+ s.started=true;
+ loadPhoto(s,s.photo,center)
+}
+function preload(){
+ requestPhoto(slides[2]);requestPhoto(slides[0])
+}
 async function loadPhoto(s,x,center){
  const label=document.createElement('span');
  label.className='progress';label.textContent='Loading…';s.append(label);
@@ -204,7 +213,7 @@ async function loadPhoto(s,x,center){
    if(!im.naturalWidth||!im.naturalHeight)throw Error('Decode failed');
    s.blob=src;src=null;
    s.replaceChildren(im);
-   if(s===slides[1])drawZoom();
+   if(s===slides[1]){drawZoom();preload()}
    return
   }catch(err){
    if(s.dead)return;
@@ -218,19 +227,27 @@ async function loadPhoto(s,x,center){
  retry.onclick=()=>{retry.remove();loadPhoto(s,x,true)};
  s.replaceChildren(retry)
 }
-function slide(i,center=false){
+function slide(i){
  const s=document.createElement('div'),x=items[wrap(i)];
  s.className='page';
  if(x.video){
   const v=document.createElement('video');v.playsInline=true;v.preload='none';
   v.poster='/thumb/'+x.id;s.append(v);
  }else{
-  loadPhoto(s,x,center);
+  s.photo=x;
+  const tile=tiles.get(x.id);
+  if(tile?.src&&tile.im.naturalWidth){
+   const preview=tile.im.cloneNode(false);
+   preview.className='preview';preview.draggable=false;preview.decoding='sync';
+   s.append(preview)
+  }
  }
  return s
 }
 function activate(){
  const x=items[current];
+ requestPhoto(slides[1],true);
+ if(slides[1].blob||x.video)preload();
  title.textContent=x.name;
  if(!x.name)get('/name/'+x.id).then(name=>{if(items[current]===x)title.textContent=name}).catch(()=>{});
  slides.forEach((s,j)=>{
@@ -247,7 +264,8 @@ function activate(){
 function clearTouch(){fingers.clear();start=pinch=lastTap=null;multi=false}
 function openV(i){
  current=i;viewer.classList.add('open');document.body.style.overflow='hidden';
- const center=slide(i,true);
+ const center=slide(i);
+ for(const t of tiles.values())if(t.id!==items[i].id)t.ctl?.abort();
  slides=items.length===1?[document.createElement('div'),center,document.createElement('div')]:[slide(i-1),center,slide(i+1)];
  track.replaceChildren(...slides);shift(0);activate()
 }
@@ -275,6 +293,7 @@ function settle(dir,velocity=0){
  finish();fitImage(false);
  const target=-dir*width(),distance=Math.abs(target-offset);
  const ms=motion.matches?0:Math.min(295,Math.max(125,distance/(width()/285+Math.abs(velocity)*.5)));
+ if(dir)requestPhoto(slides[1+dir],true);
  settling={dir};
  if(ms===0||distance<1){finish();return}
  track.getBoundingClientRect();

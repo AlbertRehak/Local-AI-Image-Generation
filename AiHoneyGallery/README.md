@@ -1,4 +1,4 @@
-# AiHoneyGallery 2.1
+# AiHoneyGallery 2.1.2
 
 Browse ComfyUI photos and videos on your phone, tablet or PC. The gallery loads visible thumbnails first, then preloads two screens ahead and one behind as you scroll.
 
@@ -12,7 +12,7 @@ Browse ComfyUI photos and videos on your phone, tablet or PC. The gallery loads 
 
 LAN access has no password. Use trusted Wi-Fi. Run `Configure Gallery.bat` to change folders or turn LAN access off.
 
-Swipe between photos. Pinch to zoom up to 8× and drag to pan. Double-tap to zoom in or back out.
+Tap a photo to see its preview while the original loads. Neighbouring photos load next. Swipe between photos. Pinch to zoom up to 8× and drag to pan. Double-tap to zoom in or back out.
 
 ## Share online (beta)
 
@@ -22,10 +22,9 @@ Sharing uses Cloudflare. No account or router changes are needed. **Visitors can
 
 ## Update or uninstall
 
-- **Update** — Stop the gallery and copy the new files over the old ones. Keep `.gallery-packages` and `.gallery-tools` to avoid repeat downloads. Restart and refresh your browser.
-- **Earlier builds** — Option 3 in `Manage Storage.bat` also removes the old Cloudflare download from LocalAppData.
-- **Check storage** — Stop the gallery and run `Manage Storage.bat`. You can reclaim space, clear other folders’ previews or remove Cloudflare. Updates reuse thumbnails. Allow about **225 MB** for 10,000 photos averaging 2 MB each.
-- **Uninstall** — Stop the gallery and delete the app folder. To erase settings and thumbnails too, delete `%LOCALAPPDATA%\AiHoneyGallery` (or `%LOCALAPPDATA%\ComfyGallery` on older installations).
+- **Update** — Stop the gallery. Run `Update Gallery.bat`, select the new ZIP and confirm. Your settings, thumbnails and downloads stay in place. If your old version has no updater, copy the new gallery files over the old ones once.
+- **Uninstall** — Close all gallery windows. Run `Uninstall Gallery.bat` and confirm. It removes shared settings and thumbnails first, then this copy of the app. Your photos and videos stay where they are.
+- **Storage** — Run `Manage Storage.bat` to see disk usage and clear unused caches. Allow about **225 MB** for 10,000 photos averaging 2 MB each.
 
 ## Linux and macOS
 

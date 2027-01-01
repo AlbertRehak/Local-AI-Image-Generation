@@ -1,0 +1,23 @@
+AiHoneyGallery for Windows
+
+First time
+Extract the ZIP. Install Python 3.9 or newer if needed.
+
+Home Wi-Fi (LAN)
+Open Start Gallery.bat and choose your ComfyUI or photo folder.
+Enable LAN on trusted Wi-Fi. Open the address shown on your phone.
+Keep the window open. Anyone on that network can view the gallery.
+
+Internet
+Open Share Gallery.bat instead. Check the folder and press Y.
+Send the link and code separately. Viewers can save originals.
+Close the window to stop sharing.
+
+Update
+Close the gallery. Open Update Gallery.bat and select the new ZIP.
+Leave the ZIP unopened. Use only a download you trust.
+Confirm, then open Start Gallery.bat again.
+
+Uninstall
+Close the gallery. Open Uninstall Gallery.bat and confirm.
+This removes the app, shared settings and thumbnails. Your photos stay.

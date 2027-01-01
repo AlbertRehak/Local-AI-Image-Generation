@@ -6,6 +6,9 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parent
 from local_setup import load_settings, configure, SETTINGS, DATA_DIR, cache_path
 import sys
+if __name__ == "__main__":
+    from local_setup import guard_windows_session
+    guard_windows_session()
 cfg_path = SETTINGS
 try:
     CFG = load_settings()
@@ -120,10 +123,11 @@ def create(item):
     with Image.open(f) as im:
         im.draft("RGB",(EDGE,EDGE))
         w,h=im.size
-        s=min(w,h); x=(w-s)//2; y=(h-s)//2
-        # Square centre crop matches the original object-fit: cover.
+        # Keep the whole frame for instant viewing within the old tile pixel budget.
+        scale=min(1, EDGE/(w*h)**0.5, 2*EDGE/max(w,h))
+        size=(max(1,round(w*scale)),max(1,round(h*scale)))
         if im.mode in ("P","1"): im=im.convert("RGBA")
-        tile=im.resize((min(s,EDGE),)*2,Image.Resampling.LANCZOS,box=(x,y,x+s,y+s),reducing_gap=2)
+        tile=im.resize(size,Image.Resampling.LANCZOS,reducing_gap=2)
         tile=ImageOps.exif_transpose(tile)
         if 'A' in tile.getbands():
             bg=Image.new('RGB',tile.size,'#111111')
@@ -284,7 +288,7 @@ if __name__=="__main__":
         share(ROOT, DATA_DIR, Server, H, (index_loop,warm), stop, RECURSIVE)
         raise SystemExit
     srv=Server((BIND,PORT),H)
-    print("="*58);print("AiHoneyGallery 2.1 running");print("Folder :",ROOT);print("PC     :",f"http://127.0.0.1:{PORT}");print("iPhone :",f"http://{ip()}:{PORT}" if BIND=="0.0.0.0" else "LAN disabled (run with --setup to enable)");print("Keep this window open.");print("="*58)
+    print("="*58);print("AiHoneyGallery 2.1.2 running");print("Folder :",ROOT);print("PC     :",f"http://127.0.0.1:{PORT}");print("iPhone :",f"http://{ip()}:{PORT}" if BIND=="0.0.0.0" else "LAN disabled (run with --setup to enable)");print("Keep this window open.");print("="*58)
     print("Thumbnail cache:",dbfile)
     for job in (index_loop,warm): threading.Thread(target=job,daemon=True).start()
     try:srv.serve_forever()

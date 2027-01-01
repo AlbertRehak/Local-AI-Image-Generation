@@ -83,3 +83,21 @@ def configure():
 
 if __name__ == "__main__":
     configure()
+
+
+def guard_windows_session():
+    """Keep the Windows server and maintenance tools from running together."""
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateMutexW
+    create.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    create.restype = wintypes.HANDLE
+    # Windows releases the handle when this process exits, including after a crash.
+    handle = create(None, False, r"Local\AiHoneyGallery.Session")
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if ctypes.get_last_error() == 183:
+        raise SystemExit("Close the other gallery window first, then try again.")
