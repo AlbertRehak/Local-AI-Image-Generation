@@ -1,4 +1,4 @@
-AiHoneyGallery 2.2.2 — TEST BUILD
+AiHoneyGallery 2.2.3 — TEST BUILD
 
 Wi-Fi: Run Start Gallery.bat, choose your folder, enable LAN access and
 open the displayed address. Use trusted Wi-Fi.
