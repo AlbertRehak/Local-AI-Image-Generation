@@ -1,13 +1,15 @@
 # AiHoneyGallery 2.1.2
 
-Browse ComfyUI photos and videos on your phone, tablet or PC. The gallery loads visible thumbnails first, then preloads two screens ahead and one behind as you scroll.
+Turn any photo or video folder on your PC into a gallery you can browse from your phone or tablet. Share it over Wi-Fi or send a temporary link and four-digit code. ComfyUI is optional.
+
+The gallery loads visible thumbnails first, then preloads two screens ahead and one behind as you scroll.
 
 **On Windows, everything the gallery downloads stays in its own folder.** That includes Pillow, imageio-ffmpeg and the optional Cloudflare helper. Nothing runs in the background after you stop the gallery. Settings and thumbnails stay in LocalAppData so updates can reuse them.
 
 ## Start on Windows
 
 1. Install Python 3.9+ with pip if needed. Extract the gallery outside your photo folder.
-2. Run `Start Gallery.bat` and select your ComfyUI installation or output folder.
+2. Run `Start Gallery.bat` and choose the folder you want to share. For ComfyUI, select the installation folder to find its output automatically.
 3. For mobile access, enable LAN sharing and open the printed address on the same Wi-Fi. Leave the window open.
 
 LAN access has no password. Use trusted Wi-Fi. Run `Configure Gallery.bat` to change folders or turn LAN access off.
