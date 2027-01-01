@@ -1,4 +1,4 @@
-"""One temporary, read-only sharing session. No persistent credentials."""
+"""One temporary sharing session; uploads are opt-in. No persistent credentials."""
 import hashlib
 import json
 import os
@@ -34,6 +34,7 @@ class Session:
         self.failures = 0
         self.resume = 0
         self.host = None
+        self.uploads = False
 
     def check(self, code):
         with self.lock:
@@ -50,6 +51,14 @@ class Session:
 
 def protected(base, session):
     class Shared(base):
+        uploads_enabled = session.uploads
+        show_received = session.uploads
+        def upload_origin(self):
+            return "https://"+session.host
+        def authenticated(self):
+            cookie = "__Host-gallery=" + session.token
+            return any(secrets.compare_digest(c.strip().encode(),cookie.encode())
+                       for c in self.headers.get("Cookie","").split(";"))
         server_version = "AiHoneyGallery"
         sys_version = ""
 
@@ -78,17 +87,17 @@ def protected(base, session):
             if not self.valid_host() or self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length","0")!="0":
                 self.close_connection=True
                 return self.send(b"", code=403)
-            cookie = "__Host-gallery=" + session.token
-            if not any(secrets.compare_digest(c.strip().encode(),cookie.encode())
-                       for c in self.headers.get("Cookie","").split(";")):
+            if not self.authenticated():
                 if self.path.split("?")[0] == "/": return self.login()
                 return self.send(b"",code=401)
-            if self.path.startswith("/api/status?"):
-                self.path="/api/status"
             super().do_GET()
 
         def do_POST(self):
             self.close_connection=True
+            if self.path.split("?",1)[0] in ("/api/upload","/api/stop-sharing","/api/download-selected"):
+                if not self.valid_host() or not self.authenticated() or (self.path.split("?",1)[0]!="/api/download-selected" and not session.uploads):
+                    return self.send(b'{"message":"Uploads are disabled or session expired."}',code=403)
+                return super().do_POST()
             if (not self.valid_host() or self.path!="/unlock" or
                 self.headers.get("Origin")!="https://"+session.host or
                 self.headers.get_content_type()!="application/x-www-form-urlencoded" or
@@ -160,12 +169,17 @@ def share(root, folder, server, base, jobs, stop, recursive):
     print("Includes subfolders." if recursive else "Top folder only.")
     print("Anyone with the link and code can save originals, including metadata and new files.")
     if input("Start temporary sharing? [y/N] ").strip().lower() not in ("y","yes"): return
-    binary=helper(folder)
     session=Session()
+    session.uploads = input("Allow visitors to share temporary photo galleries and download them? [y/N] ").strip().lower() in ("y","yes")
+    if session.uploads:
+        print("Anyone with the code can view, upload to and download temporary shared galleries. They are erased when this session ends; ComfyUI output is unchanged.")
+    binary=helper(folder)
     with server(("127.0.0.1",0),protected(base,session)) as srv:
         dest="http://127.0.0.1:"+str(srv.server_port)
         proc=subprocess.Popen([binary,"tunnel","--no-autoupdate","--url",dest],
             stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace")
+        serving=False
+        workers=[]
         try:
             def monitor():
                 for line in proc.stdout:
@@ -176,8 +190,11 @@ def share(root, folder, server, base, jobs, stop, recursive):
                         print("Press Ctrl+C to stop sharing.",flush=True)
                     elif " ERR " in line: print(line.strip())
             threading.Thread(target=monitor,daemon=True).start()
-            for job in (*jobs,srv.serve_forever):
-                threading.Thread(target=job,daemon=True).start()
+            for job in jobs:
+                t=threading.Thread(target=job,daemon=True)
+                t.start();workers.append(t)
+            threading.Thread(target=srv.serve_forever,daemon=True).start()
+            serving=True
             started=time.monotonic()
             while proc.poll() is None:
                 if not session.host and time.monotonic()-started>60:
@@ -189,7 +206,12 @@ def share(root, folder, server, base, jobs, stop, recursive):
         finally:
             session.host=None
             stop.set()
+            if serving: srv.shutdown()
             if proc.poll() is None:
                 proc.terminate()
                 try: proc.wait(timeout=4)
-                except subprocess.TimeoutExpired: proc.kill()
+                except subprocess.TimeoutExpired: proc.kill();proc.wait()
+            # Close request sockets and join their threads before deleting the session.
+            # The server context manager also closes the listening socket.
+            srv.server_close()
+            for worker in workers: worker.join(timeout=20)
