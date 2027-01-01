@@ -1,4 +1,4 @@
-# AiHoneyGallery 2.2.2
+# AiHoneyGallery 2.2.3
 
 **Test build — not the official release.**
 
