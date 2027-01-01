@@ -40,7 +40,7 @@ def main():
     helpers = [base / f"cloudflared-windows-{arch}.exe"
                for base in (TOOLS_DIR, DATA_DIR) for arch in ("amd64", "386")]
     packages = Path(__file__).parent / ".gallery-packages"
-    print("AiHoneyGallery 2.2.3-test   |  ", DATA_DIR)
+    print("AiHoneyGallery 2.2.3   |  ", DATA_DIR)
     print("Output folder:", folder or "Not configured")
     print(f"Current thumbnails: {size(database_files(active)) if active else 0:.1f} MB")
     print(f"Other caches ({len(others)}): {sum(size(database_files(p)) for p in others):.1f} MB")
