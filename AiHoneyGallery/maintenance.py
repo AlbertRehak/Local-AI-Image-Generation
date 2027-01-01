@@ -153,6 +153,9 @@ def uninstall():
     if linked(DATA_DIR) or DATA_DIR == APP or APP.is_relative_to(DATA_DIR):
         raise ValueError("Unexpected data folder. Nothing was removed.")
     if DATA_DIR.is_dir():
+        from local_setup import clean_old_sessions, SESSION_BASE
+        clean_old_sessions()
+        empty(SESSION_BASE)
         names = [p.name for p in DATA_DIR.iterdir()
                  if re.fullmatch(r"[a-f0-9]{16}\.sqlite3(?:-wal|-shm|-journal)?", p.name)]
         remove_files(DATA_DIR, names + list(HELPERS))
