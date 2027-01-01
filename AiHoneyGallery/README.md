@@ -1,7 +1,5 @@
 # AiHoneyGallery 2.2.3
 
-**Test build — not the official release.**
-
 Browse any photo or video folder on your PC from a phone, tablet or another computer. Share over Wi-Fi or the internet. ComfyUI is optional.
 
 ## Start
