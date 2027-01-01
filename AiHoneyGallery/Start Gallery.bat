@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title AiHoneyGallery 2.1.2
+title AiHoneyGallery 2.2.2-test
 set "PY=py -3"
 %PY% -c "import sys; assert sys.version_info >= (3,9)" >nul 2>nul
 if errorlevel 1 set "PY=python"
