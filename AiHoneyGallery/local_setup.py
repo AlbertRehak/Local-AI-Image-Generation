@@ -71,7 +71,7 @@ def configure():
     print("Media folder:", path)
     if input("Use this directory? [Y/n] ").strip().lower() not in ("", "y", "yes"):
         raise SystemExit("Setup cancelled.")
-    print("LAN access allows anyone on the reachable network to view/download your gallery.")
+    print("LAN access allows anyone on the reachable network to view/download your gallery and upload photos to received galleries.")
     lan = input("Enable access from other devices on trusted private Wi-Fi? [y/N] ").strip().lower()
     settings.update(folder=str(path), bind="0.0.0.0" if lan in ("y", "yes") else "127.0.0.1")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -85,9 +85,19 @@ if __name__ == "__main__":
     configure()
 
 
+_session_lock = None
+
 def guard_windows_session():
-    """Keep the Windows server and maintenance tools from running together."""
+    """Keep the server and maintenance tools from running together."""
+    global _session_lock
     if os.name != "nt":
+        import fcntl
+        DATA_DIR.mkdir(parents=True,exist_ok=True)
+        _session_lock = (DATA_DIR / ".session.lock").open("a+b")
+        try:
+            fcntl.flock(_session_lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("Close the other gallery window first, then try again.")
         return
     import ctypes
     from ctypes import wintypes
@@ -101,3 +111,17 @@ def guard_windows_session():
         raise ctypes.WinError(ctypes.get_last_error())
     if ctypes.get_last_error() == 183:
         raise SystemExit("Close the other gallery window first, then try again.")
+
+# Only these dedicated directories contain ephemeral media from 2.2.1 onward.
+SESSION_BASE = DATA_DIR / "temporary-galleries"
+def clean_old_sessions():
+    import re, shutil
+    def linked(p):
+        return p.is_symlink() or bool(getattr(p.lstat(),"st_file_attributes",0)&1024)
+    if not SESSION_BASE.exists() and not SESSION_BASE.is_symlink():
+        return
+    if linked(SESSION_BASE) or not SESSION_BASE.is_dir():
+        raise OSError("Unsafe temporary gallery directory")
+    for folder in SESSION_BASE.iterdir():
+        if re.fullmatch(r"session-[0-9a-f]{32}",folder.name) and not linked(folder) and folder.is_dir():
+            shutil.rmtree(folder)
