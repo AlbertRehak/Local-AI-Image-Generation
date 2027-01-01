@@ -40,25 +40,32 @@ def main():
     helpers = [base / f"cloudflared-windows-{arch}.exe"
                for base in (TOOLS_DIR, DATA_DIR) for arch in ("amd64", "386")]
     packages = Path(__file__).parent / ".gallery-packages"
-    print("AiHoneyGallery 2.1.2   |  ", DATA_DIR)
+    print("AiHoneyGallery 2.2.3   |  ", DATA_DIR)
     print("Output folder:", folder or "Not configured")
     print(f"Current thumbnails: {size(database_files(active)) if active else 0:.1f} MB")
     print(f"Other caches ({len(others)}): {sum(size(database_files(p)) for p in others):.1f} MB")
     print(f"Cloudflare helper: {size(helpers):.1f} MB")
     print(f"Local Python packages in this installation: {size(packages.rglob('*')):.1f} MB")
+    print(f"Legacy received photos (preserved): {size((DATA_DIR / 'received').rglob('*')):.1f} MB")
+    print(f"Temporary session leftovers: {size((DATA_DIR / 'temporary-galleries').rglob('*')):.1f} MB")
+    print("Temporary session folder:", DATA_DIR / "temporary-galleries")
     print("Stop all gallery windows before changing storage.")
     print("1  Compact current database and keep thumbnails")
     print("2  Clear thumbnails for all other folders")
     print("3  Remove local and legacy Cloudflare helpers until next share")
+    print("4  Remove abandoned temporary sessions")
     choice = input("Choose an option or press Enter to exit: ").strip()
-    if choice not in ("1","2","3"):
+    if choice not in ("1","2","3","4"):
         return
     if choice == "2" and active not in databases:
         print("Open your current gallery first so its cache can be identified.")
         return
     if input("Continue? [y/N] ").strip().lower() not in ("y","yes"):
         return
-    if choice == "3":
+    if choice == "4":
+        from local_setup import clean_old_sessions
+        clean_old_sessions()
+    elif choice == "3":
         for path in helpers:
             path.unlink(missing_ok=True)
     else:

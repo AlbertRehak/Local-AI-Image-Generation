@@ -1,33 +1,37 @@
-# AiHoneyGallery 2.1.2
+# AiHoneyGallery 2.2.3
 
-Turn any photo or video folder on your PC into a gallery you can browse from your phone or tablet. Share it over Wi-Fi or send a temporary link and four-digit code. ComfyUI is optional.
+Browse any photo or video folder on your PC from a phone, tablet or another computer. Share over Wi-Fi or the internet. ComfyUI is optional.
 
-The gallery loads visible thumbnails first, then preloads two screens ahead and one behind as you scroll.
-
-**On Windows, everything the gallery downloads stays in its own folder.** That includes Pillow, imageio-ffmpeg and the optional Cloudflare helper. Nothing runs in the background after you stop the gallery. Settings and thumbnails stay in LocalAppData so updates can reuse them.
-
-## Start on Windows
+## Start
 
 1. Install Python 3.9+ with pip if needed. Extract the gallery outside your photo folder.
-2. Run `Start Gallery.bat` and choose the folder you want to share. For ComfyUI, select the installation folder to find its output automatically.
-3. For mobile access, enable LAN sharing and open the printed address on the same Wi-Fi. Leave the window open.
+2. Run `Start Gallery.bat`, choose your folder and enable LAN access for other devices on trusted Wi-Fi.
+3. Open the displayed address on your device. Keep the host running.
 
-LAN access has no password. Use trusted Wi-Fi. Run `Configure Gallery.bat` to change folders or turn LAN access off.
+For internet access, run `Share Gallery.bat` instead, enable visitor sharing if desired, and send the link and four-digit code separately. No Cloudflare account or router changes are needed.
 
-Tap a photo to see its preview while the original loads. Neighbouring photos load next. Swipe between photos. Pinch to zoom up to 8× and drag to pan. Double-tap to zoom in or back out.
+## Gallery
 
-## Share online (beta)
+- Switch galleries with the selector at the top. New photos appear automatically.
+- Tap to preview, swipe to navigate and pinch to zoom.
+- Open the three-line menu to share photos, stop sharing, or download.
+- **Share:** select photos from your device and give the gallery a name. Participants can view it immediately as photos arrive.
+- **Stop sharing:** remove a gallery you created from every participant's gallery list.
+- **Download gallery:** save a temporary gallery as a ZIP.
+- **Download selected:** tap the photos or videos you want, then download them as a ZIP. Works in the main gallery too.
 
-Run `Share Gallery.bat` instead of `Start Gallery.bat`, check the folder and press **Y**. Send the link and four-digit code separately. Everyone uses the same code. Press **Ctrl+C** to end the session.
+Shared photos are temporary and are removed from the host when you stop sharing or end the host session with Ctrl+C. If the host is forcibly terminated, leftovers are removed at the next launch. Saved downloads remain on the receiving device. Main gallery files are never deleted.
 
-Sharing uses Cloudflare. No account or router changes are needed. **Visitors can save originals**, including embedded prompts and workflows. New files and subfolders are included by default. To share a selection, use a separate folder.
+Uploads support JPEG, PNG, WebP, GIF, BMP and AVIF (up to 50 MB each). HEIC and video uploads are not supported. Visitors can download originals and their embedded metadata. LAN access has no password; use trusted Wi-Fi.
 
 ## Update or uninstall
 
-- **Update** — Stop the gallery. Run `Update Gallery.bat`, select the new ZIP and confirm. Your settings, thumbnails and downloads stay in place. If your old version has no updater, copy the new gallery files over the old ones once.
-- **Uninstall** — Close all gallery windows. Run `Uninstall Gallery.bat` and confirm. It removes shared settings and thumbnails first, then this copy of the app. Your photos and videos stay where they are.
-- **Storage** — Run `Manage Storage.bat` to see disk usage and clear unused caches. Allow about **225 MB** for 10,000 photos averaging 2 MB each.
+- **Update:** stop the gallery, run `Update Gallery.bat` and choose the new ZIP.
+- **Uninstall:** use `Uninstall Gallery.bat`. Your main photos and saved downloads stay intact.
+- **Storage:** use `Manage Storage.bat` to manage thumbnail caches and abandoned temporary sessions.
+
+Settings and main-gallery thumbnails stay in LocalAppData between updates. Dependencies stay in the application folder on Windows.
 
 ## Linux and macOS
 
-Install Pillow in a virtual environment and run `python gallery_server.py --setup`. Install FFmpeg for video previews and cloudflared for `python gallery_server.py --share`. Run `python storage.py` to see the data folder and disk usage.
+Install Pillow and run `python gallery_server.py --setup`. FFmpeg enables video previews, and cloudflared enables internet sharing with `python gallery_server.py --share`.
