@@ -1,9 +1,19 @@
 """First-run configuration. Machine-specific settings stay outside the checkout."""
+import hashlib
 import json
 import os
 from pathlib import Path
 
-DATA_DIR = Path(os.getenv("LOCALAPPDATA") or Path.home() / ".cache") / "ComfyGallery"
+BASE = Path(os.getenv("LOCALAPPDATA") or Path.home() / ".cache")
+DATA_DIR = BASE / "AiHoneyGallery"
+# Keep the original data directory on upgrades, including its SQLite sidecars.
+if not DATA_DIR.exists() and (BASE / "ComfyGallery").is_dir():
+    DATA_DIR = BASE / "ComfyGallery"
+
+def cache_path(root):
+    key = hashlib.sha256(str(root).encode()).hexdigest()[:16]
+    return DATA_DIR / (key + ".sqlite3")
+
 SETTINGS = DATA_DIR / "settings.json"
 DEFAULTS = {
     "folder": "",

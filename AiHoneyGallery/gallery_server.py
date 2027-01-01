@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
-from local_setup import load_settings, configure, SETTINGS, DATA_DIR
+from local_setup import load_settings, configure, SETTINGS, DATA_DIR, cache_path
 import sys
 cfg_path = SETTINGS
 try:
@@ -38,7 +38,7 @@ HTML = (APP_DIR / "index.html").read_bytes()
 EDGE = max(128,min(640,int(CFG.get("thumbnail_px",320))))
 cache_dir = DATA_DIR
 cache_dir.mkdir(parents=True,exist_ok=True)
-dbfile = cache_dir/(hashlib.sha256(str(ROOT).encode()).hexdigest()[:16]+".sqlite3")
+dbfile = cache_path(ROOT)
 db = sqlite3.connect(dbfile,check_same_thread=False,timeout=10)
 db.execute("PRAGMA journal_mode=WAL")
 db.execute("PRAGMA synchronous=NORMAL")
@@ -221,7 +221,7 @@ class H(BaseHTTPRequestHandler):
         if not item: return self.send_error(404)
         if p.startswith("/name/"): return self.send(json.dumps(item[3]).encode())
         if p.startswith("/media/"):
-            try: return self.serve(checked(item))
+            try: return self.serve(checked(item),item[1])
             except (OSError,ValueError,RuntimeError): return self.send_error(404)
         if p.startswith("/thumb/"):
             data=cached(key)
@@ -232,29 +232,44 @@ class H(BaseHTTPRequestHandler):
             if data: return self.send(data,"image/jpeg",cache="private, max-age=86400, immutable")
             return self.send(b"",code=422)
         self.send_error(404)
-    def serve(self,f):
-        try:
-            size=f.stat().st_size;ctype=mimetypes.guess_type(str(f))[0] or "application/octet-stream";rh=self.headers.get("Range")
+    def serve(self,f,stamp):
+        with f.open("rb") as q:
+            st=os.fstat(q.fileno())
+            if (st.st_mtime_ns,st.st_size)!=stamp:
+                return self.send_error(404)
+            size=st.st_size
+            start,end=0,size-1
+            rh=self.headers.get("Range")
             if rh:
                 m=re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})",rh)
-                if not m:self.send_error(416);return
-                a,b=m.groups();start=int(a) if a else max(0,size-int(b or 0));end=int(b) if a and b else size-1;end=min(end,size-1)
-                if start>=size or end<start:self.send_response(416);self.send_header("Content-Range",f"bytes */{size}");self.send_header("Content-Length","0");self.end_headers();return
-                n=end-start+1;self.send_response(206);self.send_header("Content-Type",ctype);self.send_header("Content-Length",str(n));self.send_header("Content-Range",f"bytes {start}-{end}/{size}");self.send_header("Accept-Ranges","bytes");self.end_headers()
-                with f.open("rb") as q:
-                    q.seek(start);left=n
-                    while left:
-                        c=q.read(min(1024*1024,left))
-                        if not c:self.close_connection=True;break
-                        self.wfile.write(c);left-=len(c)
-                return
-            self.send_response(200);self.send_header("Content-Type",ctype);self.send_header("Content-Length",str(size));self.send_header("Accept-Ranges","bytes");self.end_headers()
-            with f.open("rb") as q:
-                while True:
-                    c=q.read(1024*1024)
-                    if not c:self.close_connection=True;break
-                    self.wfile.write(c)
-        except OSError: self.close_connection=True
+                if not m: return self.send_error(416)
+                a,b=m.groups()
+                start=int(a) if a else max(0,size-int(b or 0))
+                if a and b: end=min(int(b),end)
+                if start>=size or end<start:
+                    self.send_response(416)
+                    self.send_header("Content-Range",f"bytes */{size}")
+                    self.send_header("Content-Length","0")
+                    self.end_headers()
+                    return
+            q.seek(start)
+            left=end-start+1
+            self.send_response(206 if rh else 200)
+            self.send_header("Content-Type",mimetypes.guess_type(str(f))[0] or "application/octet-stream")
+            self.send_header("Content-Length",str(left))
+            self.send_header("X-Original-Size",str(size))
+            self.send_header("Accept-Ranges","bytes")
+            self.send_header("Cache-Control","private, no-store, no-transform")
+            if rh: self.send_header("Content-Range",f"bytes {start}-{end}/{size}")
+            try:
+                self.end_headers()
+                while left:
+                    block=q.read(min(left,256*1024))
+                    if not block: raise EOFError
+                    self.wfile.write(block)
+                    left-=len(block)
+            except (OSError,EOFError):
+                self.close_connection=True
 
 def ip():
     try:
@@ -264,8 +279,12 @@ def ip():
 if __name__=="__main__":
     if not ROOT.is_dir():
         print("ERROR: folder does not exist:",ROOT);print("Edit",cfg_path);input("Press Enter to exit...");raise SystemExit(2)
+    if "--share" in sys.argv:
+        from sharing import share
+        share(ROOT, DATA_DIR, Server, H, (index_loop,warm), stop, RECURSIVE)
+        raise SystemExit
     srv=Server((BIND,PORT),H)
-    print("="*58);print("ComfyGallery running");print("Folder :",ROOT);print("PC     :",f"http://127.0.0.1:{PORT}");print("iPhone :",f"http://{ip()}:{PORT}" if BIND=="0.0.0.0" else "LAN disabled (run with --setup to enable)");print("Keep this window open.");print("="*58)
+    print("="*58);print("AiHoneyGallery 2.1 running");print("Folder :",ROOT);print("PC     :",f"http://127.0.0.1:{PORT}");print("iPhone :",f"http://{ip()}:{PORT}" if BIND=="0.0.0.0" else "LAN disabled (run with --setup to enable)");print("Keep this window open.");print("="*58)
     print("Thumbnail cache:",dbfile)
     for job in (index_loop,warm): threading.Thread(target=job,daemon=True).start()
     try:srv.serve_forever()

@@ -1,0 +1,379 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AiHoneyGallery</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:20;height:56px;background:rgba(0,0,0,.84);backdrop-filter:blur(14px);display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid #222}
+h1{font-size:18px;margin:0}.status{flex:1;color:#999;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{border:0;border-radius:18px;padding:8px 12px;background:#1c1c1e;color:#fff}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px}
+.tile{aspect-ratio:1;position:relative;overflow:hidden;background:#111}
+.tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block}.tile video{pointer-events:none}
+.badge{position:absolute;right:6px;bottom:6px;background:#000a;padding:3px 6px;border-radius:8px;font-size:11px}
+.name{position:absolute;left:5px;right:5px;bottom:5px;background:#000a;padding:4px;border-radius:5px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#viewer{display:none;position:fixed;inset:0;z-index:100;background:#000;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}.open{display:block!important}
+#media{position:absolute;inset:48px 0 30px;overflow:hidden}
+#track,.page{position:absolute;inset:0}.page{width:100%;right:auto;overflow:hidden}.progress{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap}#media img{display:block;-webkit-user-drag:none}#viewer button{touch-action:manipulation}
+#media img,#media video{width:100%;height:100%;object-fit:contain}
+.top{position:absolute;top:0;left:0;right:0;z-index:3;height:48px;display:flex;align-items:center;justify-content:space-between;padding:6px 10px}
+#vname{flex:1;text-align:center;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px}
+.nav{position:absolute;z-index:3;top:50%;transform:translateY(-50%);width:44px;height:70px;border-radius:0;background:#0005;font-size:28px}.prev{left:0}.next{right:0}
+#more{text-align:center;padding:14px}.empty{text-align:center;color:#888;padding:40px 16px}
+@media(min-width:700px){#grid{grid-template-columns:repeat(5,1fr)}}@media(min-width:1100px){#grid{grid-template-columns:repeat(7,1fr)}}
+#grid{display:block;position:relative;padding:0;overflow-anchor:none}
+.tile{position:absolute;contain:strict;cursor:pointer}
+.tile span{display:grid;place-items:center;height:100%;font-size:11px;color:#aaa}
+html{overflow-anchor:none}
+</style></head>
+<body>
+<header><h1>AiHoneyGallery</h1><div id="status" class="status">Connecting…</div><button onclick="load(true)">Refresh</button></header>
+<div id="grid"></div><div id="empty" class="empty" hidden>No images or videos found yet.</div>
+<div id="viewer"><div class="top"><button onclick="closeV()">Done</button><div id="vname"></div><span style="width:55px"><button id="reset" hidden onclick="fitImage()">Fit</button></span></div><button aria-label="Previous" class="nav prev" onclick="prev()">‹</button><div id="media"><div id="track"></div></div><button aria-label="Next" class="nav next" onclick="next()">›</button></div>
+<script>
+let items=[], current=-1, sig='', refreshSeconds=5, busy=false, frame=0, step=0, cols=3;
+const grid=document.getElementById('grid'), statusEl=document.getElementById('status'), viewer=document.getElementById('viewer'), media=document.getElementById('media');
+const tiles=new Map();
+let jobs=[],active=0,priorY=0;
+function url(x){return '/media/'+x.id}
+function queueFrame(){if(!frame)frame=requestAnimationFrame(draw)}
+function recycle(t){
+ t.dead=true;
+ if(t.src)URL.revokeObjectURL(t.src);
+ t.el.remove();
+ tiles.delete(t.id);
+}
+function makeTile(x){
+ const el=document.createElement('div'), im=new Image();
+ el.className='tile';im.decoding='async';im.alt='';
+ el.append(im);
+ if(x.video){const b=document.createElement('div');b.className='badge';b.textContent='▶';el.append(b)}
+ if(x.name){const b=document.createElement('div');b.className='name';b.textContent=x.name;el.append(b)}
+ grid.append(el);
+ const t={el,im,id:x.id,attempt:0};
+ tiles.set(x.id,t);
+ el.onclick=()=>openV(t.i);
+ return t;
+}
+async function fetchTile(t){
+ active++;t.loading=true;
+ try{
+  const r=await fetch('/thumb/'+t.id);
+  if(!r.ok)throw Error(r.status);
+  const data=await r.blob();
+  if(!t.dead){t.src=URL.createObjectURL(data);t.im.src=t.src}
+ }catch(e){
+  if(t.dead)return;
+  if(e.message==='422'||++t.attempt>5){
+   t.failed=true;
+   const s=document.createElement('span');s.textContent=items[t.i]?.video?'▶ Video':'Tap to open';
+   t.im.replaceWith(s);
+   setTimeout(()=>{if(!t.dead){recycle(t);queueFrame()}},e.message==='422'?305000:15000);
+  }else{
+   t.wait=true;setTimeout(()=>{t.wait=false;if(!t.dead)queueFrame()},t.attempt*250);
+  }
+ }finally{active--;t.loading=false;pump()}
+}
+function pump(){
+ if(current>=0)return;
+ while(active<8 && jobs.length){
+  const t=jobs.shift();
+  if(!t.dead&&!t.loading&&!t.wait&&!t.src&&!t.failed)fetchTile(t)
+ }
+}
+function draw(){
+ frame=0;
+ const w=grid.clientWidth;
+ cols=innerWidth>=1100?7:innerWidth>=700?5:3;
+ step=(w-3)/cols;
+ const h=Math.ceil(items.length/cols)*step+3;
+ grid.style.height=h+'px';
+ const y=Math.max(0,scrollY),down=y>=priorY;priorY=y;
+ const a=Math.floor(y/step),b=Math.ceil((y+innerHeight)/step),pad=b-a;
+ const start=Math.max(0,a-(down?pad:2*pad))*cols,end=Math.min(items.length,(b+(down?2*pad:pad))*cols);
+ const keep=new Set();jobs=[];
+ for(let i=start;i<end;i++){
+  const x=items[i], t=tiles.get(x.id)||makeTile(x);
+  keep.add(x.id);
+  if(t.i!==i||t.step!==step||t.cols!==cols){
+   t.i=i;t.step=step;t.cols=cols;
+   const s=t.el.style;s.width=s.height=(step-3)+'px';
+   s.left=(3+i%cols*step)+'px';s.top=(3+Math.floor(i/cols)*step)+'px';
+  }
+  const row=Math.floor(i/cols);
+  t.rank=row<a?(a-row)*(down?3:1):row>=b?(row-b+1)*(down?1:3):0;
+  if(!t.loading&&!t.src&&!t.failed&&!t.wait)jobs.push(t)
+ }
+ for(const t of tiles.values())if(!keep.has(t.id))recycle(t);
+ jobs.sort((x,y)=>x.rank-y.rank);pump();
+}
+addEventListener('scroll',queueFrame,{passive:true});
+addEventListener('resize',queueFrame);
+async function get(path){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),25000);try{
+ const r=await fetch(path,{cache:'no-store',signal:ctl.signal});
+ if(r.status===401){location.replace('/');throw Error('Session ended')}
+ if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(timer)}
+}
+async function load(force=false){
+ if(busy||document.hidden||viewer.classList.contains('open'))return;
+ busy=true;
+ try{
+  const d=await get('/api/status'+(force?'?refresh':''));
+  refreshSeconds=d.refresh;
+  if(!d.sig){statusEl.textContent=d.offline?'Folder unavailable':'Indexing…';return}
+  if(sig!==d.sig){
+   const list=await get('/api/files');
+   if(viewer.classList.contains('open'))return;
+   const row=step?Math.floor(scrollY/step):0,anchor=items[row*cols],dy=scrollY-row*step;
+   items=list.map(([id,video,name])=>({id,video,name,type:video?'video':'image'}));sig=d.sig;
+   document.getElementById('empty').hidden=!!items.length;
+   if(anchor&&row>0){
+    const idx=items.findIndex(v=>v.id===anchor.id);
+    if(idx>=0){
+     grid.style.height=(Math.ceil(items.length/cols)*step+3)+'px';
+     scrollTo(0,Math.floor(idx/cols)*step+dy)
+    }
+   }
+   draw()
+  }
+  const count=items.length;
+  statusEl.textContent=count.toLocaleString()+' items · '+(d.offline?'folder unavailable':d.ready+d.errors<count?'previews '+Math.floor(100*d.ready/count)+'%':d.errors?d.errors+' unavailable':'newest first')
+ }catch(e){statusEl.textContent='Disconnected — retrying…'}
+ finally{busy=false;if(force)setTimeout(()=>load(),800)}
+}
+const track=document.getElementById('track'),title=document.getElementById('vname');
+const reset=document.getElementById('reset'),motion=matchMedia('(prefers-reduced-motion: reduce)');
+let slides=[], zoom=1, tx=0, ty=0, offset=0, settling=null;
+let start=null, pinch=null, multi=false, lastTap=null, ignoreClick=0;
+const fingers=new Map();
+const clamp=(v,max)=>Math.max(-max,Math.min(max,v));
+const wrap=i=>(i+items.length)%items.length;
+const width=()=>media.clientWidth+12;
+const activeImage=()=>slides[1]?.querySelector('img');
+function drawZoom(animate=false){
+ const im=activeImage();
+ if(!im)return;
+ const w=media.clientWidth,h=media.clientHeight;
+ const fit=im.naturalWidth?Math.min(w/im.naturalWidth,h/im.naturalHeight):1;
+ tx=clamp(tx,Math.max(0,((im.naturalWidth||w)*fit*zoom-w)/2));
+ ty=clamp(ty,Math.max(0,((im.naturalHeight||h)*fit*zoom-h)/2));
+ im.style.transition=animate&&!motion.matches?'transform 190ms ease-out':'none';
+ im.style.transform=zoom===1?'none':'translate3d('+tx+'px,'+ty+'px,0) scale('+zoom+')';
+ reset.hidden=zoom===1;
+}
+function zoomAt(z,x,y,animate){
+ const ratio=z/zoom;
+ tx=x-(x-tx)*ratio;ty=y-(y-ty)*ratio;zoom=z;
+ drawZoom(animate);
+}
+function fitImage(animate=true){
+ zoom=1;tx=ty=0;reset.hidden=true;drawZoom(animate)
+}
+function shift(x){
+ offset=x;
+ track.style.transform=x===0&&!settling?'none':'translate3d('+x+'px,0,0)'
+}
+function dispose(s){
+ s.dead=true;s.controller?.abort();
+ if(s.blob)URL.revokeObjectURL(s.blob);
+ s.remove()
+}
+async function loadPhoto(s,x,center){
+ const label=document.createElement('span');
+ label.className='progress';label.textContent='Loading…';s.append(label);
+ for(let n=0;n<3&&!s.dead;n++){
+  const ctl=s.controller=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),45000);
+  let src;
+  try{
+   const r=await fetch(url(x)+(n?'?retry='+Date.now():''),{
+    signal:ctl.signal,cache:'no-store',priority:center||s===slides[1]?'high':'low'
+   });
+   if(r.status!==200)throw Error('Incomplete response');
+   const data=await r.blob();
+   const expected=Number(r.headers.get('X-Original-Size')||r.headers.get('Content-Length'));
+   if(!data.size||(expected&&data.size!==expected))throw Error('Incomplete file');
+   if(s.dead)return;
+   const im=new Image();im.draggable=false;im.alt='';
+   src=URL.createObjectURL(data);im.src=src;
+   await Promise.race([im.decode(),new Promise((_,reject)=>{
+    if(ctl.signal.aborted)reject(Error('Timeout'));
+    else ctl.signal.addEventListener('abort',()=>reject(Error('Timeout')),{once:true})
+   })]);
+   if(s.dead)return;
+   if(!im.naturalWidth||!im.naturalHeight)throw Error('Decode failed');
+   s.blob=src;src=null;
+   s.replaceChildren(im);
+   if(s===slides[1])drawZoom();
+   return
+  }catch(err){
+   if(s.dead)return;
+   label.textContent='Retrying…';
+   if(n<2)await new Promise(resolve=>setTimeout(resolve,300*(n+1)))
+  }finally{clearTimeout(timer);if(src)URL.revokeObjectURL(src)}
+ }
+ if(s.dead)return;
+ const retry=document.createElement('button');retry.className='progress';
+ retry.textContent='Photo unavailable · Retry';
+ retry.onclick=()=>{retry.remove();loadPhoto(s,x,true)};
+ s.replaceChildren(retry)
+}
+function slide(i,center=false){
+ const s=document.createElement('div'),x=items[wrap(i)];
+ s.className='page';
+ if(x.video){
+  const v=document.createElement('video');v.playsInline=true;v.preload='none';
+  v.poster='/thumb/'+x.id;s.append(v);
+ }else{
+  loadPhoto(s,x,center);
+ }
+ return s
+}
+function activate(){
+ const x=items[current];
+ title.textContent=x.name;
+ if(!x.name)get('/name/'+x.id).then(name=>{if(items[current]===x)title.textContent=name}).catch(()=>{});
+ slides.forEach((s,j)=>{
+  s.style.left=((j-1)*width())+'px';s.inert=j!==1;
+  const v=s.querySelector('video');
+  if(v&&j===1){
+   v.controls=true;v.src=url(x);v.play().catch(()=>{});
+  }else if(v&&v.hasAttribute('src')){
+   v.pause();v.controls=false;v.removeAttribute('src');v.load()
+  }
+ });
+ fitImage(false);
+}
+function clearTouch(){fingers.clear();start=pinch=lastTap=null;multi=false}
+function openV(i){
+ current=i;viewer.classList.add('open');document.body.style.overflow='hidden';
+ const center=slide(i,true);
+ slides=items.length===1?[document.createElement('div'),center,document.createElement('div')]:[slide(i-1),center,slide(i+1)];
+ track.replaceChildren(...slides);shift(0);activate()
+}
+function closeV(){
+ clearTouch();clearTimeout(settling?.timer);settling=null;track.style.transition='none';
+ viewer.classList.remove('open');document.body.style.overflow='';
+ track.querySelectorAll('video').forEach(v=>v.pause());
+ slides.forEach(dispose);track.replaceChildren();slides=[];current=-1;shift(0);queueFrame();load()
+}
+function finish(){
+ if(!settling)return;
+ const {dir,timer}=settling;
+ clearTimeout(timer);settling=null;track.style.transition='none';shift(0);
+ if(!dir)return;
+ current=wrap(current+dir);
+ if(dir>0){
+  dispose(slides.shift());const s=slide(current+1);slides.push(s);track.append(s)
+ }else{
+  dispose(slides.pop());const s=slide(current-1);slides.unshift(s);track.prepend(s)
+ }
+ activate()
+}
+function settle(dir,velocity=0){
+ if(current<0||items.length<2||fingers.size)return;
+ finish();fitImage(false);
+ const target=-dir*width(),distance=Math.abs(target-offset);
+ const ms=motion.matches?0:Math.min(295,Math.max(125,distance/(width()/285+Math.abs(velocity)*.5)));
+ settling={dir};
+ if(ms===0||distance<1){finish();return}
+ track.getBoundingClientRect();
+ track.style.transition='transform '+ms+'ms cubic-bezier(.2,.72,.24,1)';
+ shift(target);
+ settling.timer=setTimeout(finish,ms+45)
+}
+track.addEventListener('transitionend',e=>{if(e.target===track&&e.propertyName==='transform')finish()});
+function prev(){settle(-1)}
+function next(){settle(1)}
+function pair(){
+ const [a,b]=fingers.values(),r=media.getBoundingClientRect();
+ return {x:(a.x+b.x-r.left-r.right)/2,y:(a.y+b.y-r.top-r.bottom)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+}
+function anchorPinch(){
+ multi=true;lastTap=start=null;shift(0);
+ pinch={...pair(),zoom,tx,ty}
+}
+function down(e){
+ if(!fingers.size)ignoreClick=0;
+ if(current<0||e.button!==0)return;
+ const control=e.target.closest('.top,button')||
+  (e.target.closest('video')&&e.clientY>media.getBoundingClientRect().bottom-74);
+ if(!fingers.size)finish();
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(control&&fingers.size===1){
+  start=lastTap=null;
+  try{e.target.setPointerCapture(e.pointerId)}catch{}
+  return
+ }
+ try{viewer.setPointerCapture(e.pointerId)}catch{}
+ if(fingers.size>1){anchorPinch();return}
+ start={x:e.clientX,y:e.clientY,t:e.timeStamp,last:e.clientX,at:e.timeStamp,v:0,tx,ty,moved:false}
+}
+function move(e){
+ if(!fingers.has(e.pointerId))return;
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(multi){
+  if(fingers.size>=2&&pinch&&activeImage()){
+   const p=pair();
+   zoom=Math.min(8,Math.max(1,pinch.zoom*p.d/pinch.d));
+   tx=p.x-(pinch.x-pinch.tx)*zoom/pinch.zoom;
+   ty=p.y-(pinch.y-pinch.ty)*zoom/pinch.zoom;
+   drawZoom()
+  }
+  return
+ }
+ if(!start)return;
+ const dx=e.clientX-start.x,dy=e.clientY-start.y;
+ if(!start.moved&&Math.hypot(dx,dy)<6)return;
+ if(!start.moved){start.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';start.moved=true;lastTap=null}
+ if(zoom>1){tx=start.tx+dx;ty=start.ty+dy;drawZoom();return}
+ if(start.axis!=='x'||items.length<2)return;
+ const dt=e.timeStamp-start.at;
+ if(dt>=5){start.v=(e.clientX-start.last)/dt;start.last=e.clientX;start.at=e.timeStamp}
+ shift(clamp(dx,width()))
+}
+function up(e){
+ if(!fingers.has(e.pointerId))return;
+ fingers.delete(e.pointerId);
+ if(multi){
+  ignoreClick=performance.now()+350;
+  if(fingers.size>=2)anchorPinch();
+  if(!fingers.size){clearTouch();if(zoom<1.035)fitImage()}
+  return
+ }
+ const a=start;start=null;
+ if(!a)return;
+ if(e.type!=='pointerup'){if(offset)settle(0);return}
+ if(!a.moved&&activeImage()&&e.timeStamp-a.t<320){
+  if(lastTap&&e.timeStamp-lastTap.t<320&&Math.hypot(a.x-lastTap.x,a.y-lastTap.y)<35){
+   const r=media.getBoundingClientRect();
+   zoomAt(zoom>1?1:2.5,a.x-r.left-r.width/2,a.y-r.top-r.height/2,true);lastTap=null
+  }else lastTap=a;
+  return
+ }
+ if(zoom>1||!offset)return;
+ const v=e.timeStamp-a.at<100?a.v:0;
+ const go=Math.abs(offset)>.21*width()||(Math.abs(offset)>24&&v*Math.sign(offset)>.45);
+ settle(go?-Math.sign(offset):0,v)
+}
+viewer.addEventListener('pointerdown',down);
+viewer.addEventListener('pointermove',move);
+for(const event of ['pointerup','pointercancel','lostpointercapture'])viewer.addEventListener(event,up);
+viewer.addEventListener('click',e=>{if(performance.now()<ignoreClick&&e.detail){e.preventDefault();e.stopPropagation()}},true);
+viewer.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+viewer.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false});
+document.addEventListener('keydown',e=>{
+ if(current<0)return;
+ if(e.key==='Escape')closeV();
+ if(e.key==='ArrowLeft')prev();
+ if(e.key==='ArrowRight')next()
+});
+addEventListener('resize',()=>{
+ if(current<0)return;
+ clearTouch();finish();shift(0);
+ slides.forEach((s,j)=>s.style.left=((j-1)*width())+'px');drawZoom()
+});
+async function poll(){await load();setTimeout(poll,sig?refreshSeconds*1000:700)}
+document.addEventListener('visibilitychange',()=>load());
+poll();
+</script></body></html>
