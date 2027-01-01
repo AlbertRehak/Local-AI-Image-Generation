@@ -596,7 +596,7 @@ if __name__=="__main__":
             share(ROOT, DATA_DIR, Server, H, (index_loop,warm), stop, RECURSIVE)
         else:
             srv=Server((BIND,PORT),H)
-            print("="*58);print("AiHoneyGallery 2.2.3-test running");print("Folder :",ROOT);print("PC     :",f"http://127.0.0.1:{PORT}");print("iPhone :",f"http://{ip()}:{PORT}" if BIND=="0.0.0.0" else "LAN disabled (run with --setup to enable)");print("Press Ctrl+C to stop and erase shared galleries.");print("="*58)
+            print("="*58);print("AiHoneyGallery 2.2.3 running");print("Folder :",ROOT);print("PC     :",f"http://127.0.0.1:{PORT}");print("iPhone :",f"http://{ip()}:{PORT}" if BIND=="0.0.0.0" else "LAN disabled (run with --setup to enable)");print("Press Ctrl+C to stop and erase shared galleries.");print("="*58)
             print("Thumbnail cache:",dbfile)
             for job in (index_loop,warm):
                 t=threading.Thread(target=job,daemon=True);t.start();threads.append(t)
