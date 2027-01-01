@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{position:sticky;top:0;z-index:20;height:56px;background:rgba(0,0,0,.84);backdrop-filter:blur(14px);display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid #222}
-h1{font-size:18px;margin:0}.status{flex:1;color:#999;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1{font-size:16px;margin:0;white-space:nowrap}header select{min-width:0;max-width:180px;color:white;background:#1c1c1e;border:0;border-radius:12px;padding:8px;font:inherit}header button{white-space:nowrap}.status{flex:1;color:#999;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button{border:0;border-radius:18px;padding:8px 12px;background:#1c1c1e;color:#fff}
 #grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px}
 .tile{aspect-ratio:1;position:relative;overflow:hidden;background:#111}
@@ -25,15 +25,200 @@ button{border:0;border-radius:18px;padding:8px 12px;background:#1c1c1e;color:#ff
 .tile span{display:grid;place-items:center;height:100%;font-size:11px;color:#aaa}
 .preview+.progress{top:auto;bottom:8px;transform:translateX(-50%);background:#000a;border-radius:20px;padding:6px 12px;font-size:12px}
 html{overflow-anchor:none}
+#sharePanel{position:fixed;inset:0;z-index:110;background:#000b;display:grid;place-items:center;padding:16px}
+#sharePanel[hidden]{display:none}
+.shareCard{max-width:440px;width:100%;max-height:90vh;overflow:auto;background:#202023;border:1px solid #444;border-radius:20px;padding:22px;display:grid;gap:14px}
+.shareCard h2{margin:0;font-size:21px}.shareCard label{display:grid;gap:7px;color:#ddd;font-size:14px}
+.shareCard input,.shareCard select{min-width:0;width:100%;background:#333;color:#fff;border:1px solid #555;padding:12px;border-radius:10px;font:16px system-ui}
+.shareCard button{font-size:15px;padding:12px}.shareCard .primary{background:#176cdf}.shareCard button:disabled{opacity:.5}
+.shareCard progress{width:100%;height:8px;accent-color:#559aff}.shareCard p{margin:0;font-size:13px;color:#b8b8b8;white-space:pre-wrap;overflow-wrap:anywhere}
+.shareActions{display:flex;gap:8px}.shareActions button{flex:1}
+@media(max-width:600px){header{gap:6px;padding:6px;flex-wrap:wrap;height:auto;min-height:56px}header h1{font-size:14px}header select{max-width:145px}header .status{order:5;flex-basis:100%}header button{font-size:12px;padding:8px}}
+#menuWrap{position:relative;margin-left:auto;flex-shrink:0}
+#menuToggle{width:42px;height:40px;padding:10px;display:grid;place-items:center;border-radius:12px}
+#menuToggle i{display:block;width:19px;height:2px;background:#fff;border-radius:2px;box-shadow:0 -6px #fff,0 6px #fff;transition:transform .16s ease}
+#menuToggle[aria-expanded=true] i{transform:rotate(90deg)}
+#menuPanel{position:absolute;right:0;top:calc(100% + 10px);width:218px;background:#222225;border:1px solid #444;border-radius:15px;box-shadow:0 12px 35px #0009;padding:5px;transform-origin:top right;animation:menuIn .14s ease-out}
+#menuPanel[hidden],#selectionBar[hidden],#stopPanel[hidden]{display:none}
+#menuPanel button{display:block;width:100%;text-align:left;background:transparent;border-radius:10px;font:inherit;font-size:14px;padding:12px 13px}
+#menuPanel button[hidden]{display:none}#menuPanel button:hover,#menuPanel button:focus-visible{background:#38383b}
+#menuPanel button:disabled{opacity:.35}#menuPanel #stopBtn{color:#ff8585}
+@keyframes menuIn{from{opacity:0;transform:translateY(-5px) scale(.97)}to{opacity:1;transform:none}}
+#selectionBar{position:fixed;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;background:#222225;border:1px solid #444;box-shadow:0 10px 24px #0009;border-radius:18px;padding:8px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+#selectionBar button{padding:10px 13px}#selectionBar button:disabled{opacity:.4}#selectedDownload{background:#176cdf}
+.tile .selectMark{position:absolute;top:8px;right:8px;border:2px solid #fff;background:#0006;width:26px;height:26px;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:16px;font-weight:bold}
+.selecting .tile .selectMark{display:flex}.tile.chosen .selectMark{background:#176cdf;border-color:#fff}.tile.chosen{box-shadow:inset 0 0 0 3px #4399ff}
+.tile.chosen img{opacity:.78}#stopPanel{position:fixed;inset:0;z-index:110;background:#000b;display:grid;place-items:center;padding:16px}
+@media(prefers-reduced-motion:reduce){#menuPanel{animation:none}}
 </style></head>
 <body>
-<header><h1>AiHoneyGallery</h1><div id="status" class="status">Connecting…</div><button onclick="load(true)">Refresh</button></header>
+<header><h1>AiHoneyGallery</h1><select id="gallery" aria-label="Gallery"><option value="output">ComfyUI output</option></select><div id="status" class="status">Connecting…</div><div id="menuWrap"><button id="menuToggle" aria-label="Gallery menu" aria-expanded="false" aria-controls="menuPanel"><i></i></button><div id="menuPanel" hidden><button id="shareBtn" hidden>Share</button><button id="stopBtn" hidden>Stop sharing</button><button id="downloadBtn" hidden>Download gallery</button><button id="selectBtn">Download selected</button><button id="refreshBtn">Refresh</button></div></div></header>
+<div id="sharePanel" hidden><section class="shareCard" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+<h2 id="shareTitle">Share photos to PC</h2>
+<label>Destination<select id="destination"></select></label>
+<label id="newNameLabel">New gallery name<input id="newName" maxlength="60" value="iPad uploads"></label>
+<label>Select photos<input type="file" id="photos" accept="image/*" multiple></label>
+<p id="uploadHint">Photos are held temporarily on the host. Anyone in this session can view or download the gallery as a ZIP; it disappears when the host stops. Select JPEG, PNG, WebP, GIF, BMP or AVIF, up to 50 MB each.</p>
+<progress id="uploadProgress" max="1" value="0" hidden></progress><p id="uploadStatus" role="status"></p>
+<div class="shareActions"><button id="closeShare">Close</button><button id="sendPhotos" class="primary">Upload</button></div>
+</section></div>
+<div id="stopPanel" hidden><section class="shareCard" role="dialog" aria-modal="true" aria-labelledby="stopTitle"><h2 id="stopTitle">Stop sharing</h2><label>Gallery<select id="stopGallery"></select></label><p>This gallery will disappear for everyone and the host's temporary copies will be deleted.</p><p id="stopStatus" role="status"></p><div class="shareActions"><button id="cancelStop">Cancel</button><button id="confirmStop" class="primary">Stop sharing</button></div></section></div>
+<div id="selectionBar" hidden><button id="cancelSelect">Cancel</button><span id="selectionCount">0 selected</span><button id="selectedDownload" disabled>Download ZIP</button></div>
 <div id="grid"></div><div id="empty" class="empty" hidden>No images or videos found yet.</div>
 <div id="viewer"><div class="top"><button onclick="closeV()">Done</button><div id="vname"></div><span style="width:55px"><button id="reset" hidden onclick="fitImage()">Fit</button></span></div><button aria-label="Previous" class="nav prev" onclick="prev()">‹</button><div id="media"><div id="track"></div></div><button aria-label="Next" class="nav next" onclick="next()">›</button></div>
 <script>
 let items=[], current=-1, sig='', refreshSeconds=5, busy=false, frame=0, step=0, cols=3;
 const grid=document.getElementById('grid'), statusEl=document.getElementById('status'), viewer=document.getElementById('viewer'), media=document.getElementById('media');
 const tiles=new Map();
+const gallerySelect=document.getElementById('gallery'), shareBtn=document.getElementById('shareBtn'), downloadBtn=document.getElementById('downloadBtn');
+const menuWrap=document.getElementById('menuWrap'), menuToggle=document.getElementById('menuToggle'), menuPanel=document.getElementById('menuPanel');
+const stopBtn=document.getElementById('stopBtn'), stopPanel=document.getElementById('stopPanel'), stopGallery=document.getElementById('stopGallery'), stopStatus=document.getElementById('stopStatus'), confirmStop=document.getElementById('confirmStop');
+const selectionBar=document.getElementById('selectionBar'), selectionCount=document.getElementById('selectionCount'), selectedDownload=document.getElementById('selectedDownload');
+let selectedGallery='output', galleries=[], galleryEpoch=0, pendingGallery=null, selecting=false;
+const selected=new Set();
+let owner;
+try{owner=localStorage.getItem('aihoney-gallery-owner')}catch{}
+if(!/^[a-f0-9]{64}$/.test(owner||'')){
+ owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+ try{localStorage.setItem('aihoney-gallery-owner',owner)}catch{}
+}
+function closeMenu(){menuPanel.hidden=true;menuToggle.setAttribute('aria-expanded','false')}
+menuToggle.onclick=()=>{menuPanel.hidden=!menuPanel.hidden;menuToggle.setAttribute('aria-expanded',String(!menuPanel.hidden))};
+document.addEventListener('click',e=>{if(!menuWrap.contains(e.target))closeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+document.getElementById('refreshBtn').onclick=()=>{closeMenu();load(true)};
+function updateMenu(){
+ downloadBtn.hidden=!selectedGallery.startsWith('received:');
+ stopBtn.hidden=!galleries.some(g=>g.owned);
+}
+function downloadZip(group){
+ const a=document.createElement('a');
+ a.href='/api/download?gallery='+encodeURIComponent(group);
+ a.download=group.slice(9)+'.zip';
+ document.body.append(a);a.click();a.remove();
+}
+downloadBtn.onclick=()=>{closeMenu();if(selectedGallery.startsWith('received:'))downloadZip(selectedGallery)};
+stopBtn.onclick=()=>{
+ closeMenu();
+ const mine=galleries.filter(g=>g.owned);
+ if(!mine.length)return;
+ stopGallery.replaceChildren(...mine.map(g=>new Option(g.name,g.id)));
+ if(mine.some(g=>g.id===selectedGallery))stopGallery.value=selectedGallery;
+ stopStatus.textContent='';stopPanel.hidden=false;
+};
+document.getElementById('cancelStop').onclick=()=>{if(!confirmStop.disabled)stopPanel.hidden=true};
+confirmStop.onclick=async()=>{
+ confirmStop.disabled=true;
+ const id=stopGallery.value;
+ try{
+  const r=await fetch('/api/stop-sharing',{method:'POST',headers:{'X-Gallery-Owner':owner},body:new URLSearchParams({gallery:id})});
+  const data=await r.json();if(!r.ok)throw Error(data.message||'Could not stop sharing.');
+  stopPanel.hidden=true;galleries=galleries.filter(g=>g.id!==id);if(pendingGallery===id)pendingGallery=null;
+  if(selectedGallery===id)setGallery('output');updateMenu();await load(true);
+ }catch(e){stopStatus.textContent=e.message}
+ finally{confirmStop.disabled=false}
+};
+function updateSelection(){
+ selectionCount.textContent=selected.size+' selected';selectedDownload.disabled=!selected.size;
+ for(const t of tiles.values()){
+  const yes=selected.has(t.id);t.el.classList.toggle('chosen',selecting&&yes);t.mark.textContent=yes?'✓':'';
+ }
+}
+function endSelection(){selecting=false;selected.clear();grid.classList.remove('selecting');selectionBar.hidden=true;updateSelection()}
+document.getElementById('selectBtn').onclick=()=>{closeMenu();selecting=true;selected.clear();grid.classList.add('selecting');selectionBar.hidden=false;updateSelection()};
+document.getElementById('cancelSelect').onclick=endSelection;
+selectedDownload.onclick=()=>{
+ if(!selected.size)return;
+ // Native form download streams directly to disk, avoiding large browser blobs.
+ const form=document.createElement('form');form.method='POST';form.action='/api/download-selected';form.hidden=true;
+ const add=(name,value)=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input)};
+ add('gallery',selectedGallery);for(const id of selected)add('id',id);
+ document.body.append(form);form.submit();setTimeout(()=>form.remove(),1000);endSelection();
+};
+function setGallery(id){
+ if(id===selectedGallery)return;
+ endSelection();selectedGallery=id;updateMenu();galleryEpoch++;sig='';items=[];
+ for(const t of tiles.values())recycle(t);
+ jobs=[];scrollTo(0,0);draw();
+ statusEl.textContent='Loading gallery…';
+ document.getElementById('empty').hidden=true;
+}
+gallerySelect.onchange=()=>{pendingGallery=null;setGallery(gallerySelect.value);load(true)};
+async function updateGalleries(){
+ const d=await get('/api/galleries');
+ if(viewer.classList.contains('open'))return;
+ galleries=d.galleries;shareBtn.hidden=!d.uploads;updateMenu();
+ const desired=pendingGallery||selectedGallery;
+ const available=galleries.some(g=>g.id===desired);
+ if(available){setGallery(desired);pendingGallery=null}
+ else if(!pendingGallery)setGallery('output');
+ const fragment=document.createDocumentFragment();
+ for(const g of galleries){const opt=new Option(g.name+' ('+g.count+')',g.id);fragment.append(opt)}
+ gallerySelect.replaceChildren(fragment);gallerySelect.value=selectedGallery;
+}
+const sharePanel=document.getElementById('sharePanel'), destination=document.getElementById('destination'),
+ newName=document.getElementById('newName'), newNameLabel=document.getElementById('newNameLabel'),
+ photos=document.getElementById('photos'), uploadProgress=document.getElementById('uploadProgress'),
+ uploadStatus=document.getElementById('uploadStatus'), closeShare=document.getElementById('closeShare'),
+ sendPhotos=document.getElementById('sendPhotos');
+let sending=false, uploadFiles=[];
+function updateDestination(){newNameLabel.hidden=destination.value!=='new';newNameLabel.style.display=newNameLabel.hidden?'none':'grid'}
+shareBtn.onclick=()=>{
+ closeMenu();destination.replaceChildren(new Option('Create a gallery','new'));
+ for(const g of galleries.filter(v=>v.owned))destination.add(new Option(g.name,g.id));
+ destination.value='new';
+ newName.value='iPad uploads';photos.value='';uploadFiles=[];uploadStatus.textContent='';uploadProgress.hidden=true;
+ updateDestination();sharePanel.hidden=false;
+};
+destination.onchange=updateDestination;
+closeShare.onclick=()=>{if(!sending)sharePanel.hidden=true};
+photos.onchange=()=>{uploadFiles=Array.from(photos.files);uploadStatus.textContent=uploadFiles.length+' selected';uploadProgress.hidden=true};
+function uploadOne(file,name,createNew,progress){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST','/api/upload?'+new URLSearchParams({gallery:name,name:file.name,new:createNew?'1':'0'}));
+  xhr.timeout=180000;
+  xhr.setRequestHeader('Content-Type','application/octet-stream');
+  xhr.setRequestHeader('X-Gallery-Upload','1');
+  xhr.setRequestHeader('X-Gallery-Owner',owner);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)progress(e.loaded/e.total)};
+  xhr.onload=()=>{
+   let data={};try{data=JSON.parse(xhr.responseText)}catch{}
+   if(xhr.status===201)resolve(data.gallery);else reject(Error(data.message||'Upload failed ('+xhr.status+')'));
+  };
+  xhr.onerror=xhr.ontimeout=()=>reject(Error('Connection interrupted; check the destination before retrying.'));
+  xhr.send(file);
+ });
+}
+sendPhotos.onclick=async()=>{
+ if(sending)return;
+ const name=destination.value==='new'?newName.value.trim():destination.value.slice(9);
+ if(!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/.test(name)){uploadStatus.textContent='Enter a gallery name using letters, numbers, spaces, underscores or hyphens.';return}
+ if(!uploadFiles.length){uploadStatus.textContent='Select photos first.';return}
+ sending=true;[closeShare,sendPhotos,photos,destination,newName].forEach(e=>e.disabled=true);
+ const batch=uploadFiles.slice(), failed=[];let success=0, target=null;
+ uploadProgress.hidden=false;uploadProgress.max=batch.length;uploadProgress.value=0;
+ for(let i=0;i<batch.length;i++){
+  const file=batch[i];uploadStatus.textContent='Uploading '+(i+1)+' of '+batch.length+' · '+file.name;
+  try{
+   if(file.size>50*1024*1024)throw Error('Maximum file size is 50 MB.');
+   target=await uploadOne(file,target?target.slice(9):name,destination.value==='new'&&!target,f=>{uploadProgress.value=i+f});
+   success++;
+  }catch(e){failed.push({file,message:e.message})}
+  uploadProgress.value=i+1;
+ }
+ uploadFiles=failed.map(x=>x.file);
+ if(!failed.length)photos.value='';
+ uploadStatus.textContent=success+' uploaded'+(failed.length?' · '+failed.length+' failed. Upload retries failed files only.\n'+failed.map(x=>x.file.name+': '+x.message).join('\n'):' · Close to view your gallery.');
+ if(target){
+  if(!Array.from(destination.options).some(o=>o.value===target))destination.add(new Option(target.slice(9),target));
+  destination.value=target;updateDestination();
+  pendingGallery=target;galleryEpoch++;sig='';
+ }
+ sending=false;[closeShare,sendPhotos,photos,destination,newName].forEach(e=>e.disabled=false);
+ load(true);
+};
+
 let jobs=[],active=0,priorY=0;
 function url(x){return '/media/'+x.id}
 function queueFrame(){if(!frame)frame=requestAnimationFrame(draw)}
@@ -50,9 +235,10 @@ function makeTile(x){
  if(x.video){const b=document.createElement('div');b.className='badge';b.textContent='▶';el.append(b)}
  if(x.name){const b=document.createElement('div');b.className='name';b.textContent=x.name;el.append(b)}
  grid.append(el);
- const t={el,im,id:x.id,attempt:0};
+ const mark=document.createElement('div');mark.className='selectMark';mark.textContent=selected.has(x.id)?'✓':'';el.append(mark);
+ const t={el,im,mark,id:x.id,attempt:0};
  tiles.set(x.id,t);
- el.onclick=()=>openV(t.i);
+ el.onclick=()=>{if(selecting){if(selected.has(t.id))selected.delete(t.id);else if(selected.size<10000)selected.add(t.id);updateSelection()}else openV(t.i)};
  return t;
 }
 async function fetchTile(t){
@@ -95,6 +281,7 @@ function draw(){
  for(let i=start;i<end;i++){
   const x=items[i], t=tiles.get(x.id)||makeTile(x);
   keep.add(x.id);
+  t.el.classList.toggle('chosen',selecting&&selected.has(x.id));
   if(t.i!==i||t.step!==step||t.cols!==cols){
    t.i=i;t.step=step;t.cols=cols;
    const s=t.el.style;s.width=s.height=(step-3)+'px';
@@ -111,7 +298,7 @@ addEventListener('scroll',queueFrame,{passive:true});
 addEventListener('resize',queueFrame);
 async function get(path){
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),25000);try{
- const r=await fetch(path,{cache:'no-store',signal:ctl.signal});
+ const r=await fetch(path,{cache:'no-store',signal:ctl.signal,headers:path==='/api/galleries'?{'X-Gallery-Owner':owner}:{}});
  if(r.status===401){location.replace('/');throw Error('Session ended')}
  if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(timer)}
 }
@@ -119,14 +306,19 @@ async function load(force=false){
  if(busy||document.hidden||viewer.classList.contains('open'))return;
  busy=true;
  try{
-  const d=await get('/api/status'+(force?'?refresh':''));
+  await updateGalleries();
+  if(viewer.classList.contains('open'))return;
+  const epoch=galleryEpoch, qs='?gallery='+encodeURIComponent(selectedGallery);
+  const d=await get('/api/status'+qs+(force?'&refresh=1':''));
+  if(epoch!==galleryEpoch)return;
   refreshSeconds=d.refresh;
   if(!d.sig){statusEl.textContent=d.offline?'Folder unavailable':'Indexing…';return}
   if(sig!==d.sig){
-   const list=await get('/api/files');
-   if(viewer.classList.contains('open'))return;
+   const list=await get('/api/files'+qs);
+   if(epoch!==galleryEpoch||viewer.classList.contains('open'))return;
    const row=step?Math.floor(scrollY/step):0,anchor=items[row*cols],dy=scrollY-row*step;
    items=list.map(([id,video,name])=>({id,video,name,type:video?'video':'image'}));sig=d.sig;
+   if(selecting){const live=new Set(items.map(x=>x.id));for(const id of selected)if(!live.has(id))selected.delete(id);updateSelection()}
    document.getElementById('empty').hidden=!!items.length;
    if(anchor&&row>0){
     const idx=items.findIndex(v=>v.id===anchor.id);
@@ -392,7 +584,17 @@ addEventListener('resize',()=>{
  clearTouch();finish();shift(0);
  slides.forEach((s,j)=>s.style.left=((j-1)*width())+'px');drawZoom()
 });
-async function poll(){await load();setTimeout(poll,sig?refreshSeconds*1000:700)}
+async function poll(){
+ if(viewer.classList.contains('open')&&selectedGallery.startsWith('received:')&&!document.hidden){
+  try{
+   const data=await get('/api/galleries');
+   if(!data.galleries.some(g=>g.id===selectedGallery)){
+    closeV();pendingGallery=null;setGallery('output');load(true)
+   }
+  }catch{}
+ }else await load();
+ setTimeout(poll,sig?refreshSeconds*1000:700)
+}
 document.addEventListener('visibilitychange',()=>load());
 poll();
 </script></body></html>
