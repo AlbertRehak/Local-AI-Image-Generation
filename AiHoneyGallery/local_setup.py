@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+TOOLS_DIR = Path(__file__).resolve().parent / ".gallery-tools"
 BASE = Path(os.getenv("LOCALAPPDATA") or Path.home() / ".cache")
 DATA_DIR = BASE / "AiHoneyGallery"
 # Keep the original data directory on upgrades, including its SQLite sidecars.

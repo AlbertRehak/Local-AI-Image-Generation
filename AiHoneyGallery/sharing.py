@@ -106,11 +106,15 @@ def protected(base, session):
             self.end_headers()
     return Shared
 
-def helper(folder):
+def helper(data_dir):
     if os.name!="nt":
         binary=shutil.which("cloudflared")
         if not binary: raise SystemExit("Install cloudflared for sharing on this platform.")
         return binary
+    return windows_helper(data_dir)
+
+def windows_helper(data_dir):
+    from local_setup import TOOLS_DIR as folder
     arch="amd64" if platform.machine().lower() in ("amd64","x86_64","arm64") else "386"
     name=f"cloudflared-windows-{arch}.exe"
     print("Checking the latest Cloudflare tunnel helper...")
@@ -128,14 +132,27 @@ def helper(folder):
         with path.open("rb") as f:
             for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
         return "sha256:"+h.hexdigest()
-    if not target.exists() or checksum(target)!=digest:
-        print("Downloading cloudflared from its official GitHub release...")
+    legacy = data_dir / name
+    if not target.is_file() or checksum(target) != digest:
         with tempfile.TemporaryDirectory(dir=folder) as temp:
-            path=Path(temp)/name
-            with urllib.request.urlopen(url,timeout=60) as r, path.open("wb") as f:
-                shutil.copyfileobj(r,f)
-            if checksum(path)!=digest: raise SystemExit("Download checksum mismatch. Sharing remains off.")
+            path = Path(temp) / name
+            if legacy.is_file() and not legacy.is_symlink() and checksum(legacy) == digest:
+                shutil.copyfile(legacy, path)
+            else:
+                print("Downloading cloudflared from its official GitHub release...")
+                with urllib.request.urlopen(url,timeout=60) as r, path.open("wb") as f:
+                    shutil.copyfileobj(r,f)
+            if checksum(path) != digest:
+                raise SystemExit("Download checksum mismatch. Sharing remains off.")
             path.replace(target)
+    if legacy.is_file() and not legacy.is_symlink() and legacy != target:
+        try:
+            if checksum(legacy) == digest:
+                legacy.unlink()
+            else:
+                print("Older Cloudflare helper found. Use Manage Storage to clear both copies.")
+        except OSError:
+            print("Close other sharing windows before removing the old helper.")
     return str(target)
 
 def share(root, folder, server, base, jobs, stop, recursive):

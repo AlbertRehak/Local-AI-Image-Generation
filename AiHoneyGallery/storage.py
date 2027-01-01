@@ -4,7 +4,7 @@ import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from local_setup import DATA_DIR, cache_path, load_settings
+from local_setup import DATA_DIR, TOOLS_DIR, cache_path, load_settings
 
 
 def size(paths):
@@ -37,7 +37,8 @@ def main():
     databases = [p for p in DATA_DIR.glob("*.sqlite3")
                  if re.fullmatch(r"[a-f0-9]{16}\.sqlite3", p.name) and not p.is_symlink() and p.is_file()]
     others = [p for p in databases if p != active]
-    helpers = [DATA_DIR / f"cloudflared-windows-{arch}.exe" for arch in ("amd64", "386")]
+    helpers = [base / f"cloudflared-windows-{arch}.exe"
+               for base in (TOOLS_DIR, DATA_DIR) for arch in ("amd64", "386")]
     packages = Path(__file__).parent / ".gallery-packages"
     print("AiHoneyGallery 2.1   |  ", DATA_DIR)
     print("Output folder:", folder or "Not configured")
@@ -48,7 +49,7 @@ def main():
     print("Stop all gallery windows before changing storage.")
     print("1  Compact current database and keep thumbnails")
     print("2  Clear thumbnails for all other folders")
-    print("3  Remove the Cloudflare helper until next share")
+    print("3  Remove local and legacy Cloudflare helpers until next share")
     choice = input("Choose an option or press Enter to exit: ").strip()
     if choice not in ("1","2","3"):
         return

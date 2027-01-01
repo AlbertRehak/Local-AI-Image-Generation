@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 .gallery-packages/
+.gallery-tools/
 .skip-video-install
 .venv/
 config.local.json
